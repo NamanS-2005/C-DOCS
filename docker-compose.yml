@@ -38,6 +38,7 @@ services:
       MONGODB_URI: mongodb://cdocs:cdocs_secret@mongodb:27017/cdocs?authSource=admin
       REDIS_URL: redis://redis:6379
       NODE_ENV: production
+      JWT_SECRET: cdocs-production-secret-change-me-in-real-deploy
     depends_on:
       - mongodb
       - redis

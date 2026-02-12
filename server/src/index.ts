@@ -6,6 +6,8 @@ import { setupHocuspocus } from './hocuspocus.js';
 import { connectMongo, getDb } from './db/mongo.js';
 import { connectRedis } from './db/redis.js';
 import { apiRouter } from './routes/api.js';
+import { authRouter } from './routes/auth.js';
+import { inviteRouter } from './routes/invite.js';
 
 const PORT = parseInt(process.env.PORT || '1234', 10);
 
@@ -17,6 +19,12 @@ async function main() {
   const app = express();
   app.use(cors({ origin: '*' }));
   app.use(express.json());
+
+  // Auth routes (login, signup, me)
+  app.use('/api/auth', authRouter);
+
+  // Invite / collaboration routes
+  app.use('/api', inviteRouter);
 
   // REST API for document management, history, etc.
   app.use('/api', apiRouter);

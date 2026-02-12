@@ -1,15 +1,20 @@
 import { Router, type Router as RouterType } from 'express';
 import { getDb } from '../db/mongo.js';
 import { getRedis } from '../db/redis.js';
+import { authMiddleware, optionalAuth, type AuthRequest } from '../middleware/auth.js';
 
 export const apiRouter: RouterType = Router();
 
-// List all documents
-apiRouter.get('/documents', async (_req, res) => {
+// List documents the user owns or collaborates on
+apiRouter.get('/documents', authMiddleware, async (req: AuthRequest, res) => {
   try {
     const db = getDb();
+    const userId = req.user!.userId;
     const docs = await db.collection('documents')
-      .find({}, { projection: { data: 0 } })
+      .find(
+        { $or: [{ ownerId: userId }, { collaborators: userId }] },
+        { projection: { data: 0 } }
+      )
       .sort({ updatedAt: -1 })
       .toArray();
     res.json(docs);
@@ -34,7 +39,7 @@ apiRouter.get('/documents/:name', async (req, res) => {
 });
 
 // Create a new document
-apiRouter.post('/documents', async (req, res) => {
+apiRouter.post('/documents', authMiddleware, async (req: AuthRequest, res) => {
   try {
     const db = getDb();
     const { name, title } = req.body;
@@ -44,6 +49,8 @@ apiRouter.post('/documents', async (req, res) => {
     await db.collection('documents').insertOne({
       name: docName,
       title: title || 'Untitled Document',
+      ownerId: req.user!.userId,
+      collaborators: [],
       createdAt: now,
       updatedAt: now,
     });
@@ -54,13 +61,19 @@ apiRouter.post('/documents', async (req, res) => {
   }
 });
 
-// Delete a document
-apiRouter.delete('/documents/:name', async (req, res) => {
+// Delete a document (owner only)
+apiRouter.delete('/documents/:name', authMiddleware, async (req: AuthRequest, res) => {
   try {
     const db = getDb();
+    const doc = await db.collection('documents').findOne({ name: req.params.name });
+    if (!doc) return res.status(404).json({ error: 'Not found' });
+    if (doc.ownerId && doc.ownerId !== req.user!.userId) {
+      return res.status(403).json({ error: 'Only the owner can delete this document' });
+    }
     await db.collection('documents').deleteOne({ name: req.params.name });
     await db.collection('snapshots').deleteMany({ documentName: req.params.name });
     await db.collection('operations').deleteMany({ documentName: req.params.name });
+    await db.collection('invites').deleteMany({ documentName: req.params.name });
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: 'Failed to delete document' });

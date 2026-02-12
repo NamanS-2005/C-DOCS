@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useUser } from '../context/UserContext';
-import { FilePlus, FileText, Trash2, User } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { FilePlus, FileText, Trash2, LogOut } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
@@ -14,19 +15,29 @@ interface DocMeta {
 
 export function DocumentLanding() {
   const navigate = useNavigate();
-  const { user, setUser } = useUser();
+  const { user: legacyUser } = useUser();
+  const { user: authUser, token, logout } = useAuth();
   const [docs, setDocs] = useState<DocMeta[]>([]);
   const [newTitle, setNewTitle] = useState('');
-  const [editingName, setEditingName] = useState(false);
-  const [nameInput, setNameInput] = useState(user.name);
+
+  const displayName = authUser?.name || legacyUser.name;
+  const displayColor = authUser?.color || legacyUser.color;
 
   useEffect(() => {
     fetchDocs();
+    // Check for pending invite after login
+    const pendingInvite = sessionStorage.getItem('pendingInvite');
+    if (pendingInvite) {
+      sessionStorage.removeItem('pendingInvite');
+      navigate(`/invite/${pendingInvite}`);
+    }
   }, []);
 
   async function fetchDocs() {
     try {
-      const res = await fetch(`${API_URL}/api/documents`);
+      const res = await fetch(`${API_URL}/api/documents`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       if (res.ok) setDocs(await res.json());
     } catch {
       // Server might not be running yet
@@ -39,7 +50,10 @@ export function DocumentLanding() {
     try {
       await fetch(`${API_URL}/api/documents`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ name, title }),
       });
     } catch {}
@@ -50,14 +64,17 @@ export function DocumentLanding() {
     e.stopPropagation();
     if (!confirm('Delete this document?')) return;
     try {
-      await fetch(`${API_URL}/api/documents/${name}`, { method: 'DELETE' });
+      await fetch(`${API_URL}/api/documents/${name}`, {
+        method: 'DELETE',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       setDocs((d) => d.filter((doc) => doc.name !== name));
     } catch {}
   }
 
-  function saveName() {
-    setUser({ ...user, name: nameInput.trim() || user.name });
-    setEditingName(false);
+  function handleLogout() {
+    logout();
+    navigate('/');
   }
 
   return (
@@ -76,33 +93,22 @@ export function DocumentLanding() {
           </div>
 
           <div className="flex items-center gap-3">
-            {editingName ? (
-              <div className="flex items-center gap-2">
-                <input
-                  value={nameInput}
-                  onChange={(e) => setNameInput(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && saveName()}
-                  className="bg-editor-bg border border-editor-border rounded px-3 py-1 text-sm text-white focus:outline-none focus:border-editor-accent"
-                  autoFocus
-                />
-                <button onClick={saveName} className="text-xs text-editor-accent hover:underline">
-                  Save
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={() => setEditingName(true)}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-editor-bg/50 border border-editor-border hover:border-editor-accent transition-colors"
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-editor-bg/50 border border-editor-border">
+              <div
+                className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white"
+                style={{ backgroundColor: displayColor }}
               >
-                <div
-                  className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white"
-                  style={{ backgroundColor: user.color }}
-                >
-                  {user.name.charAt(0).toUpperCase()}
-                </div>
-                <span className="text-sm text-editor-text">{user.name}</span>
-              </button>
-            )}
+                {displayName.charAt(0).toUpperCase()}
+              </div>
+              <span className="text-sm text-editor-text">{displayName}</span>
+            </div>
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-editor-muted hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 transition-all"
+            >
+              <LogOut className="w-4 h-4" />
+              <span className="hidden sm:inline">Log out</span>
+            </button>
           </div>
         </div>
       </header>

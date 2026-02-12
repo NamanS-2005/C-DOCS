@@ -11,8 +11,9 @@ import { OfflineReSync } from '../components/Offline/OfflineReSync';
 import { NetworkSimPanel } from '../components/Network/NetworkSimPanel';
 import { AudioSpatial } from '../components/Audio/AudioSpatial';
 import { StatusBar } from '../components/StatusBar/StatusBar';
+import { ShareModal } from '../components/Share/ShareModal';
 import { useNetwork } from '../context/NetworkContext';
-import { ArrowLeft, Ghost, Flame, Wifi, WifiOff, Volume2, Shield } from 'lucide-react';
+import { ArrowLeft, Ghost, Flame, Wifi, WifiOff, Volume2, Shield, Share2 } from 'lucide-react';
 
 export function EditorPage() {
   const { docName } = useParams<{ docName: string }>();
@@ -25,6 +26,7 @@ export function EditorPage() {
   const [showHeatmap, setShowHeatmap] = useState(false);
   const [showNetworkSim, setShowNetworkSim] = useState(false);
   const [showAudio, setShowAudio] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
 
   if (!docName) {
     navigate('/');
@@ -47,7 +49,7 @@ export function EditorPage() {
           {/* Left: Back + Title */}
           <div className="flex items-center gap-3">
             <button
-              onClick={() => navigate('/')}
+              onClick={() => navigate('/dashboard')}
               className="p-2 hover:bg-editor-bg rounded-lg transition-colors"
             >
               <ArrowLeft className="w-4 h-4 text-editor-muted" />
@@ -95,8 +97,17 @@ export function EditorPage() {
             </button>
           </div>
 
-          {/* Right: Presence */}
-          <PresenceBar provider={collaboration.provider} />
+          {/* Right: Share + Presence */}
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setShowShareModal(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-editor-accent hover:bg-red-600 text-white transition-colors"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              Share
+            </button>
+            <PresenceBar provider={collaboration.provider} />
+          </div>
         </div>
 
         {/* Toolbar */}
@@ -153,6 +164,11 @@ export function EditorPage() {
         synced={collaboration.synced}
         docName={docName}
       />
+
+      {/* Share Modal */}
+      {showShareModal && (
+        <ShareModal docName={docName} onClose={() => setShowShareModal(false)} />
+      )}
     </div>
   );
 }
