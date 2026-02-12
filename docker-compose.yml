@@ -1,0 +1,66 @@
+services:
+  mongodb:
+    image: mongo:7
+    container_name: cdocs-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: cdocs
+      MONGO_INITDB_ROOT_PASSWORD: cdocs_secret
+      MONGO_INITDB_DATABASE: cdocs
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - cdocs-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: cdocs-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - cdocs-net
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: cdocs-server
+    restart: unless-stopped
+    ports:
+      - "1234:1234"
+    environment:
+      PORT: 1234
+      MONGODB_URI: mongodb://cdocs:cdocs_secret@mongodb:27017/cdocs?authSource=admin
+      REDIS_URL: redis://redis:6379
+      NODE_ENV: production
+    depends_on:
+      - mongodb
+      - redis
+    networks:
+      - cdocs-net
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: cdocs-client
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - server
+    networks:
+      - cdocs-net
+
+volumes:
+  mongo_data:
+  redis_data:
+
+networks:
+  cdocs-net:
+    driver: bridge
