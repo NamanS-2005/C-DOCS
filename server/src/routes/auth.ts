@@ -1,7 +1,11 @@
 import { Router, type Router as RouterType } from 'express';
 import bcrypt from 'bcryptjs';
+import { OAuth2Client } from 'google-auth-library';
 import { getDb } from '../db/mongo.js';
 import { signToken, authMiddleware, type AuthRequest } from '../middleware/auth.js';
+
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
+const googleClient = new OAuth2Client(GOOGLE_CLIENT_ID);
 
 export const authRouter: RouterType = Router();
 
@@ -100,6 +104,70 @@ authRouter.get('/me', authMiddleware, async (req: AuthRequest, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch user' });
+  }
+});
+
+// ── Google OAuth ─────────────────────────────────────────
+authRouter.post('/google', async (req, res) => {
+  try {
+    const { credential } = req.body;
+    if (!credential) {
+      return res.status(400).json({ error: 'Google credential is required' });
+    }
+    if (!GOOGLE_CLIENT_ID) {
+      return res.status(500).json({ error: 'Google OAuth is not configured on the server' });
+    }
+
+    // Verify the ID token with Google
+    const ticket = await googleClient.verifyIdToken({
+      idToken: credential,
+      audience: GOOGLE_CLIENT_ID,
+    });
+    const payload = ticket.getPayload();
+    if (!payload || !payload.email) {
+      return res.status(401).json({ error: 'Invalid Google token' });
+    }
+
+    const db = getDb();
+    const email = payload.email.toLowerCase();
+    const name = payload.name || email.split('@')[0];
+
+    // Check if user already exists
+    let user = await db.collection('users').findOne({ email });
+
+    if (user) {
+      // Existing user — log them in
+      const userId = user._id.toHexString();
+      const token = signToken({ userId, email: user.email, name: user.name });
+      return res.json({
+        token,
+        user: { id: userId, email: user.email, name: user.name, color: user.color },
+      });
+    }
+
+    // New user — create account
+    const color = COLORS[Math.floor(Math.random() * COLORS.length)];
+    const result = await db.collection('users').insertOne({
+      email,
+      password: null, // OAuth users have no password
+      name,
+      color,
+      provider: 'google',
+      googleId: payload.sub,
+      avatar: payload.picture || null,
+      createdAt: new Date(),
+    });
+
+    const userId = result.insertedId.toHexString();
+    const token = signToken({ userId, email, name });
+
+    res.status(201).json({
+      token,
+      user: { id: userId, email, name, color },
+    });
+  } catch (err) {
+    console.error('Google auth error:', err);
+    res.status(401).json({ error: 'Google authentication failed' });
   }
 });
 

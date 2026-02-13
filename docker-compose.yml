@@ -39,6 +39,7 @@ services:
       REDIS_URL: redis://redis:6379
       NODE_ENV: production
       JWT_SECRET: cdocs-production-secret-change-me-in-real-deploy
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
     depends_on:
       - mongodb
       - redis
@@ -49,6 +50,8 @@ services:
     build:
       context: ./client
       dockerfile: Dockerfile
+      args:
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
     container_name: cdocs-client
     restart: unless-stopped
     ports:

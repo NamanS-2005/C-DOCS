@@ -16,6 +16,7 @@ interface AuthContextType {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   signup: (email: string, password: string, name: string) => Promise<void>;
+  googleLogin: (credential: string) => Promise<void>;
   logout: () => void;
 }
 
@@ -114,6 +115,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const googleLogin = useCallback(async (credential: string) => {
+    const res = await fetch(`${API_URL}/api/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Google login failed');
+
+    setToken(data.token);
+    setUser(data.user);
+    localStorage.setItem('cdocs-token', data.token);
+    localStorage.setItem('cdocs-auth-user', JSON.stringify(data.user));
+
+    localStorage.setItem('cdocs-user', JSON.stringify({
+      id: data.user.id,
+      name: data.user.name,
+      color: data.user.color,
+    }));
+  }, []);
+
   const logout = useCallback(() => {
     setToken(null);
     setUser(null);
@@ -130,6 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loading,
         login,
         signup,
+        googleLogin,
         logout,
       }}
     >

@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { GoogleSignInButton } from '../components/Auth/GoogleSignInButton';
 import { FileText, Mail, Lock, User, ArrowRight, AlertCircle } from 'lucide-react';
 
 export function SignupPage() {
   const navigate = useNavigate();
-  const { signup } = useAuth();
+  const { signup, googleLogin } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -141,6 +142,23 @@ export function SignupPage() {
               </>
             )}
           </button>
+
+          {/* Google OAuth */}
+          <GoogleSignInButton
+            text="signup_with"
+            onCredential={async (credential) => {
+              setError('');
+              setLoading(true);
+              try {
+                await googleLogin(credential);
+                navigate('/dashboard');
+              } catch (err: any) {
+                setError(err.message || 'Google sign-up failed');
+              } finally {
+                setLoading(false);
+              }
+            }}
+          />
         </form>
 
         <p className="text-center mt-6 text-sm text-editor-muted">

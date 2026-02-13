@@ -3,3 +3,16 @@ dist
 .env
 *.log
 .git
+.gitignore
+.gitattributes
+
+Dockerfile
+.dockerignore
+docker-compose.yml
+docker-compose.*.yml
+
+build
+coverage
+.vscode
+.idea
+.DS_Store
