@@ -13,6 +13,11 @@ services:
       - mongo_data:/data/db
     networks:
       - cdocs-net
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   redis:
     image: redis:7-alpine
@@ -24,6 +29,11 @@ services:
       - redis_data:/data
     networks:
       - cdocs-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   server:
     build:
@@ -33,31 +43,54 @@ services:
     restart: unless-stopped
     ports:
       - "1234:1234"
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
     environment:
       PORT: 1234
       MONGODB_URI: mongodb://cdocs:cdocs_secret@mongodb:27017/cdocs?authSource=admin
       REDIS_URL: redis://redis:6379
       NODE_ENV: production
-      JWT_SECRET: cdocs-production-secret-change-me-in-real-deploy
+      JWT_SECRET: ${JWT_SECRET:-cdocs-production-secret-change-me-in-real-deploy}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      CARTESIA_API_KEY: ${CARTESIA_API_KEY}
+      CARTESIA_ALEX_VOICE: ${CARTESIA_ALEX_VOICE:-}
+      CARTESIA_SAM_VOICE: ${CARTESIA_SAM_VOICE:-}
+      CARTESIA_MODEL: ${CARTESIA_MODEL:-}
     depends_on:
-      - mongodb
-      - redis
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
       - cdocs-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:1234/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   client:
     build:
       context: ./client
       dockerfile: Dockerfile
       args:
-        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+        # In Docker, nginx proxies /api and /ws to the server container,
+        # so VITE_API_URL is empty (relative) and VITE_WS_URL uses the host.
+        VITE_API_URL: ""
+        VITE_WS_URL: ${VITE_WS_URL:-ws://localhost:5173/ws}
+        VITE_VAPI_PUBLIC_KEY: ${VAPI_PUBLIC_KEY:-}
     container_name: cdocs-client
+
     restart: unless-stopped
     ports:
       - "5173:80"
     depends_on:
-      - server
+      server:
+        condition: service_healthy
     networks:
       - cdocs-net
 

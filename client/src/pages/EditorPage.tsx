@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useCollaboration } from '../hooks/useCollaboration';
-import { CollaborativeEditor } from '../components/Editor/CollaborativeEditor';
+import { CollaborativeEditor, type CollaborativeEditorRef } from '../components/Editor/CollaborativeEditor';
 import { Toolbar } from '../components/Editor/Toolbar';
 import { PresenceBar } from '../components/Presence/PresenceBar';
 import { GhostMode } from '../components/GhostMode/GhostMode';
@@ -12,21 +12,39 @@ import { NetworkSimPanel } from '../components/Network/NetworkSimPanel';
 import { AudioSpatial } from '../components/Audio/AudioSpatial';
 import { StatusBar } from '../components/StatusBar/StatusBar';
 import { ShareModal } from '../components/Share/ShareModal';
+import { RAGChat } from '../ai/RAGChat';
+import { AudioOverview } from '../audio/AudioOverview';
+import { SourceGraph } from '../components/SourceGraph/SourceGraph';
+import { useEditorPanelStore, type GraphNode } from '../store/editorStore';
 import { useNetwork } from '../context/NetworkContext';
-import { ArrowLeft, Ghost, Flame, Wifi, WifiOff, Volume2, Shield, Share2 } from 'lucide-react';
+import { ArrowLeft, Ghost, Flame, Wifi, WifiOff, Volume2, Shield, Share2, MessageSquare, Headphones, GitBranch } from 'lucide-react';
 
 export function EditorPage() {
   const { docName } = useParams<{ docName: string }>();
   const navigate = useNavigate();
   const { isOnline, setIsOnline } = useNetwork();
+  const { showChat, showAudio: showAudioOverview, showSourceGraph, toggleChat, toggleAudio, toggleSourceGraph } = useEditorPanelStore();
 
   const collaboration = useCollaboration(docName || 'default');
+  const editorRef = useRef<CollaborativeEditorRef>(null);
 
   const [showGhostMode, setShowGhostMode] = useState(false);
   const [showHeatmap, setShowHeatmap] = useState(false);
   const [showNetworkSim, setShowNetworkSim] = useState(false);
-  const [showAudio, setShowAudio] = useState(false);
+  const [showSpatialAudio, setShowSpatialAudio] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
+
+  const getDocumentText = useCallback(() => {
+    return editorRef.current?.getPlainText() || '';
+  }, []);
+
+  const handleCitationClick = useCallback((position: { from: number; to: number; paragraphIndex: number }) => {
+    editorRef.current?.scrollToPosition(position.from, position.to);
+  }, []);
+
+  const handleGraphNodeDrop = useCallback((node: GraphNode) => {
+    editorRef.current?.insertQuoteBlock(`[Linked: ${node.name}] — Source document summary`);
+  }, []);
 
   if (!docName) {
     navigate('/');
@@ -73,8 +91,8 @@ export function EditorPage() {
               label="Heatmap"
             />
             <FeatureToggle
-              active={showAudio}
-              onClick={() => setShowAudio(!showAudio)}
+              active={showSpatialAudio}
+              onClick={() => setShowSpatialAudio(!showSpatialAudio)}
               icon={<Volume2 className="w-4 h-4" />}
               label="Spatial Audio"
             />
@@ -84,6 +102,26 @@ export function EditorPage() {
               icon={<Shield className="w-4 h-4" />}
               label="Network Sim"
             />
+            <div className="w-px h-5 bg-editor-border mx-1" />
+            <FeatureToggle
+              active={showChat}
+              onClick={toggleChat}
+              icon={<MessageSquare className="w-4 h-4" />}
+              label="AI Chat"
+            />
+            <FeatureToggle
+              active={showAudioOverview}
+              onClick={toggleAudio}
+              icon={<Headphones className="w-4 h-4" />}
+              label="Audio"
+            />
+            <FeatureToggle
+              active={showSourceGraph}
+              onClick={toggleSourceGraph}
+              icon={<GitBranch className="w-4 h-4" />}
+              label="Graph"
+            />
+            <div className="w-px h-5 bg-editor-border mx-1" />
             <button
               onClick={() => setIsOnline(!isOnline)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
@@ -122,39 +160,68 @@ export function EditorPage() {
         <GhostMode docName={docName} ydoc={collaboration.ydoc} />
       )}
 
-      {/* Main Editor Area */}
-      <main className="flex-1 relative">
-        {showHeatmap && <HeatmapOverlay docName={docName} />}
+      {/* Main Editor Area with Optional Sidebar */}
+      <div className="flex-1 flex relative overflow-hidden">
+        {/* Editor */}
+        <main className="flex-1 relative overflow-y-auto">
+          {showHeatmap && <HeatmapOverlay docName={docName} />}
 
-        <div className="max-w-4xl mx-auto py-8">
-          {collaboration.ydoc && collaboration.provider ? (
-            <div className="bg-editor-surface border border-editor-border rounded-xl shadow-2xl overflow-hidden relative">
-              <SoftLockIndicator provider={collaboration.provider} />
-              <CollaborativeEditor
-                ydoc={collaboration.ydoc}
-                provider={collaboration.provider}
-              />
-            </div>
-          ) : (
-            <div className="text-center py-20 text-editor-muted">
-              <div className="animate-spin w-8 h-8 border-2 border-editor-accent border-t-transparent rounded-full mx-auto mb-4" />
-              <p>Connecting to document...</p>
-            </div>
+          <div className="max-w-4xl mx-auto py-8">
+            {collaboration.ydoc && collaboration.provider ? (
+              <div className="bg-editor-surface border border-editor-border rounded-xl shadow-2xl overflow-hidden relative">
+                <SoftLockIndicator provider={collaboration.provider} />
+                <CollaborativeEditor
+                  ref={editorRef}
+                  ydoc={collaboration.ydoc}
+                  provider={collaboration.provider}
+                />
+              </div>
+            ) : (
+              <div className="text-center py-20 text-editor-muted">
+                <div className="animate-spin w-8 h-8 border-2 border-editor-accent border-t-transparent rounded-full mx-auto mb-4" />
+                <p>Connecting to document...</p>
+              </div>
+            )}
+          </div>
+
+          {/* Offline Re-Sync Dialog */}
+          {collaboration.offlineChanges && (
+            <OfflineReSync
+              ydoc={collaboration.ydoc!}
+              getOfflineDiff={collaboration.getOfflineDiff}
+              onDismiss={collaboration.clearOfflineChanges}
+            />
           )}
-        </div>
+        </main>
 
-        {/* Offline Re-Sync Dialog */}
-        {collaboration.offlineChanges && (
-          <OfflineReSync
-            ydoc={collaboration.ydoc!}
-            getOfflineDiff={collaboration.getOfflineDiff}
-            onDismiss={collaboration.clearOfflineChanges}
-          />
+        {/* Right Sidebar Panels */}
+        {(showChat || showAudioOverview || showSourceGraph) && (
+          <aside className="w-80 flex-shrink-0 h-full border-l border-editor-border">
+            {showChat && (
+              <RAGChat
+                docId={docName}
+                getDocumentText={getDocumentText}
+                onCitationClick={handleCitationClick}
+              />
+            )}
+            {showAudioOverview && (
+              <AudioOverview
+                docId={docName}
+                getDocumentText={getDocumentText}
+              />
+            )}
+            {showSourceGraph && (
+              <SourceGraph
+                docId={docName}
+                onNodeDrop={handleGraphNodeDrop}
+              />
+            )}
+          </aside>
         )}
-      </main>
+      </div>
 
       {/* Audio Spatial */}
-      {showAudio && collaboration.provider && (
+      {showSpatialAudio && collaboration.provider && (
         <AudioSpatial provider={collaboration.provider} />
       )}
 

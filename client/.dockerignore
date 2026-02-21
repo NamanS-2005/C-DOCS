@@ -3,3 +3,8 @@ dist
 .env
 *.log
 .git
+.gitignore
+Dockerfile
+.dockerignore
+coverage
+src/__tests__
