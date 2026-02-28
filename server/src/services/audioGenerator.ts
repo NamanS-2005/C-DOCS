@@ -1,8 +1,5 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
-import { CartesiaClient, type Cartesia } from '@cartesia/cartesia-js';
 import { Readable } from 'stream';
 
-// ── Types ────────────────────────────────────────────────
 export interface AudioDialogue {
   speaker: 'Alex' | 'Sam';
   text: string;
@@ -14,199 +11,211 @@ export interface AudioOverviewResult {
   script: string;
 }
 
-// ── Gemini client (for dialogue generation) ──────────────
-function getGenAI(): GoogleGenerativeAI {
-  return new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+const SARVAM_API_URL = 'https://api.sarvam.ai/v1';
+
+function getSarvamKey(): string {
+  const key = process.env.SARVAM_API_KEY;
+  if (!key) throw new Error('SARVAM_API_KEY is not set');
+  return key;
 }
 
-function getChatModel(): string {
-  return process.env.GEMINI_CHAT_MODEL || 'gemini-2.5-flash';
+function createSilentWav(durationMs: number = 1000): Buffer {
+  const sampleRate = 22050;
+  const numChannels = 1;
+  const bytesPerSample = 2; // 16-bit
+  const numSamples = Math.floor((durationMs / 1000) * sampleRate);
+  const dataSize = numSamples * numChannels * bytesPerSample;
+
+  const buffer = Buffer.alloc(44 + dataSize);
+
+  // RIFF Chunk Descriptor
+  buffer.write('RIFF', 0);
+  buffer.writeUInt32LE(36 + dataSize, 4);
+  buffer.write('WAVE', 8);
+
+  // "fmt " sub-chunk
+  buffer.write('fmt ', 12);
+  buffer.writeUInt32LE(16, 16); // Subchunk1Size
+  buffer.writeUInt16LE(1, 20);  // AudioFormat (PCM)
+  buffer.writeUInt16LE(numChannels, 22);
+  buffer.writeUInt32LE(sampleRate, 24);
+  buffer.writeUInt32LE(sampleRate * numChannels * bytesPerSample, 28); // ByteRate
+  buffer.writeUInt16LE(numChannels * bytesPerSample, 32); // BlockAlign
+  buffer.writeUInt16LE(bytesPerSample * 8, 34); // BitsPerSample
+
+  // "data" sub-chunk
+  buffer.write('data', 36);
+  buffer.writeUInt32LE(dataSize, 40);
+
+  // Data is inherently 0 (silence) due to Buffer.alloc
+
+  return buffer;
 }
 
-// ── Cartesia client (for TTS) ────────────────────────────
-function getCartesia(): CartesiaClient {
-  return new CartesiaClient({
-    apiKey: process.env.CARTESIA_API_KEY || '',
-  });
-}
 
-// Cartesia voice IDs — two distinct voices for the podcast duo
-// "Asher - Podcaster" (energetic male) and "Clarence - Newsman" (detail-oriented male)
-const ALEX_VOICE_ID = process.env.CARTESIA_ALEX_VOICE || '00967b2f-88a6-4a31-8153-110a92134b9f'; // Asher - Podcaster
-const SAM_VOICE_ID  = process.env.CARTESIA_SAM_VOICE  || '41534e16-2966-4c6b-9670-111411def906'; // Clarence - Newsman
-const TTS_MODEL_ID  = process.env.CARTESIA_MODEL       || 'sonic-2';
-
-// Per-speaker generation config for distinct personalities
-// Alex: Slightly faster, enthusiastic/positive emotion guidance
-const ALEX_GENERATION_CONFIG: Cartesia.GenerationConfig = {
-  speed: 0.6,
-  // emotion: 'positivity:high curiosity',
-  emotion: 'excited',
-};
-
-// Sam: Normal speed, measured/analytical emotion guidance
-const SAM_GENERATION_CONFIG: Cartesia.GenerationConfig = {
-  speed: 0.6,
-  // emotion: 'curiosity:high',
-  emotion: 'calm'
-};
-
-// 1-second silent MP3 frame used as a pause between dialogue turns
-function createSilentMp3(durationMs: number = 1000): Buffer {
-  // Minimal valid MP3 frame (128kbps, 44100Hz) ~ 26ms per frame
-  // MPEG1 Layer3 sync word + silent frame
-  const silentFrame = Buffer.from(
-    'fffb9004000000000000000000000000000000000000000000000000000000000000000000000000' +
-    '0000000000000000000000000000000000000000000000000000000000000000000000000000000000' +
-    '0000000000000000000000000000000000000000000000000000000000000000000000000000000000' +
-    '000000000000000000000000000000000000000000000000000000000000000000000000000000000000' +
-    '000000000000000000000000000000000000000000000000000000000000000000000000000000000000' +
-    '00000000000000000000000000000000000000000000000000000000000000000000',
-    'hex'
-  );
-  // Each frame is ~26ms at 128kbps/44100Hz; repeat to fill desired duration
-  const framesNeeded = Math.ceil(durationMs / 26);
-  const frames = Array(framesNeeded).fill(silentFrame);
-  return Buffer.concat(frames);
-}
-
-// ── Dialogue prompts ─────────────────────────────────────
-const PODCAST_SYSTEM_PROMPT = `You are scripting a compelling two-person podcast episode between Alex and Sam, two tech colleagues reviewing a document. The goal is to create an engaging, substantive conversation that a listener could follow along with to deeply understand the document.
+const PODCAST_SYSTEM_PROMPT = `You are a scriptwriter for a tech podcast hosted by two Indian colleagues, Alex and Sam. 
+They are reviewing a document and discussing its contents naturally in a mix of English and Hindi (Hinglish), typical of Indian tech conversations.
 
 CHARACTERS:
-• Alex: enthusiastic, big-picture thinker, draws analogies, explains concepts clearly, gets genuinely excited about clever ideas.
-• Sam: skeptical but fair, detail-oriented, asks probing questions, pushes back on hand-waving, highlights edge cases and risks.
+- Alex (Male): Enthusiastic, big-picture thinker. Speaks mostly in English with occasional Hindi ("Sahi hai", "Dekho yaar").
+- Sam (Female): Detail-oriented, asks probing questions. Speaks in English but uses Hindi to emphasize points ("Haan exactly", "Lekin ek problem hai").
 
-CONVERSATION STYLE:
-• Natural, conversational flow — interruptions, agreements, tangents that loop back.
-• They reference SPECIFIC sections, quotes, and details from the document — not vague summaries.
-• Each speaker builds on what the other says, creating a real dialogue (not alternating monologues).
-• Include moments of genuine insight where one convinces the other, or they reach a new understanding together.
-• Vary sentence length. Use filler words occasionally ("right", "yeah", "so basically", "I mean") but not excessively.
-
-FORMAT: Return ONLY a JSON array of dialogue turns:
-[{"speaker":"Alex","text":"..."},{"speaker":"Sam","text":"..."}]
+FORMAT: Return ONLY a valid JSON array of objects. NO MARKDOWN, NO CODE BLOCKS.
+[
+  {"speaker": "Alex", "text": "Hey Sam, did you take a look at the new architecture doc?"},
+  {"speaker": "Sam", "text": "Haan I did. The new changes look quite interesting."}
+]
 
 RULES:
-- 18-30 turns total — enough to cover the document substantively
-- Each turn should be 2-5 sentences. Some turns can be longer (6-8 sentences) when explaining a key concept.
-- Cover ALL major sections/topics in the document, not just the beginning
-- End with a brief wrap-up or forward-looking remark
-- NO markdown, NO code fences, ONLY the raw JSON array
-- Reference specific details, names, data, and quotes from the document`;
+- Exact 15 to 20 turns.
+- Keep sentences short and conversational.
+- Reference specific details from the document context provided.
+- Ensure the output can be parsed directly by JSON.parse().`;
 
-const STANDUP_SYSTEM_PROMPT = `You are scripting a quick standup-style podcast between Alex and Sam reviewing document changes. Make it snappy but informative.
+const STANDUP_SYSTEM_PROMPT = `You are a scriptwriter for a quick standup update between Alex and Sam, reviewing document changes.
 
 CHARACTERS:
-• Alex: enthusiastic, summarizes additions and new content, highlights wins.
-• Sam: skeptical, points out gaps, risks, and things that need follow-up.
+- Alex (Male): Summarizes additions and wins. Uses professional Hinglish.
+- Sam (Female): Points out gaps and asks for next steps. Uses professional Hinglish.
 
-FORMAT: Return ONLY a JSON array:
-[{"speaker":"Alex","text":"..."},{"speaker":"Sam","text":"..."}]
+FORMAT: Return ONLY a valid JSON array of objects. NO MARKDOWN.
+[{"speaker": "Alex", "text": "..."}, {"speaker": "Sam", "text": "..."}]
 
 RULES:
-- 8-14 turns total
-- Each turn: 2-4 sentences
-- Focus on what changed (use the diff), but reference the full doc for context
-- Be specific about what was added/changed/removed
-- End with action items or open questions
-- NO markdown, ONLY the raw JSON array`;
+- 8 to 10 turns.
+- Keep sentences very short.
+- Focus on what changed (use the diff).`;
 
-// ── Generate dialogue script ─────────────────────────────
 export async function generateDialogueScript(
   documentText: string,
   mode: 'full' | 'standup' = 'full',
   diff?: string
 ): Promise<AudioDialogue[]> {
-  const modelName = getChatModel();
   const systemPrompt = mode === 'standup' ? STANDUP_SYSTEM_PROMPT : PODCAST_SYSTEM_PROMPT;
-
-  // Allow more document content for richer dialogue
   const maxChars = mode === 'standup' ? 5000 : 10000;
+
   const userContent = mode === 'standup' && diff
     ? `Document diff:\n${diff}\n\nFull document:\n${documentText.slice(0, maxChars)}`
     : `Document content:\n${documentText.slice(0, maxChars)}`;
 
-  const genAI = getGenAI();
-  const model = genAI.getGenerativeModel({
-    model: modelName,
-    systemInstruction: systemPrompt,
-  });
-
-  const result = await model.generateContent({
-    contents: [{ role: 'user', parts: [{ text: userContent }] }],
-    generationConfig: {
-      temperature: 0.8,
-      maxOutputTokens: 4096,
+  const response = await fetch(`${SARVAM_API_URL}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'API-Subscription-Key': getSarvamKey()
     },
+    body: JSON.stringify({
+      model: 'sarvam-m',
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userContent }
+      ],
+      temperature: 0.7,
+      max_tokens: 1500
+    })
   });
 
-  const raw = result.response.text()?.trim() || '[]';
-  const cleaned = raw.replace(/^```(?:json)?\n?/i, '').replace(/\n?```$/i, '').trim();
+  if (!response.ok) {
+    const errText = await response.text();
+    console.error('[Sarvam API] Dialogue Error:', errText);
+    throw new Error(`Failed to generate dialogue: ${response.status} ${errText}`);
+  }
+
+  const data = await response.json();
+  let rawText = data.choices[0].message.content.trim();
 
   try {
-    const dialogue = JSON.parse(cleaned) as AudioDialogue[];
-    return dialogue.filter(
-      (d) =>
-        d.speaker &&
-        ['Alex', 'Sam'].includes(d.speaker) &&
-        typeof d.text === 'string' &&
-        d.text.length > 0
-    );
-  } catch {
-    console.error('[AudioGenerator] Failed to parse dialogue JSON');
+    rawText = rawText.replace(/^```(json)?/, '').replace(/```$/, '').trim();
+    const firstBracket = rawText.indexOf('[');
+    const lastBracket = rawText.lastIndexOf(']');
+    if (firstBracket !== -1 && lastBracket !== -1) {
+      rawText = rawText.slice(firstBracket, lastBracket + 1);
+    }
+    const dialogue = JSON.parse(rawText) as AudioDialogue[];
+    return dialogue.filter(d => ['Alex', 'Sam'].includes(d.speaker) && d.text);
+  } catch (err) {
+    console.error('[AudioGenerator] JSON Parse failed:', rawText);
     return [
-      { speaker: 'Alex', text: 'Hey, let me give you a quick rundown of this document. There is quite a lot to cover here and I think you will find it interesting.' },
-      { speaker: 'Sam', text: "Sure, I have been meaning to catch up on it. Walk me through the highlights and I will ask questions as we go." },
-      { speaker: 'Alex', text: 'The main content covers some interesting points that are worth discussing. It touches on architecture decisions, implementation details, and some forward-looking plans.' },
-      { speaker: 'Sam', text: "Sounds good. Let us dive deeper next time when we have the full context, but for now give me the thirty-second version." },
+      { speaker: 'Alex', text: "Hmm, I'm having trouble reading the script for this one." },
+      { speaker: 'Sam', text: "Yeah, seems like a parsing issue on our end. Let's try again later." }
     ];
   }
 }
 
-// ── TTS via Cartesia API ─────────────────────────────────
-async function readableToBuffer(stream: Readable): Promise<Buffer> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of stream) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  }
-  return Buffer.concat(chunks);
-}
-
 export async function generateTTS(
   text: string,
-  voiceId: string,
-  generationConfig?: Cartesia.GenerationConfig
+  speakerName: string
 ): Promise<Buffer> {
-  const apiKey = process.env.CARTESIA_API_KEY;
-  if (!apiKey) {
-    throw new Error('CARTESIA_API_KEY required for TTS');
-  }
-
-  const client = getCartesia();
-
-  console.log(`[Cartesia] Generating TTS for voice ${voiceId}, text length: ${text.length}`);
-
-  const audioStream = await client.tts.bytes({
-    modelId: TTS_MODEL_ID,
-    transcript: text,
-    voice: {
-      mode: 'id',
-      id: voiceId,
+  const response = await fetch('https://api.sarvam.ai/text-to-speech', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'API-Subscription-Key': getSarvamKey()
     },
-    language: 'en',
-    outputFormat: {
-      container: 'mp3',
-      sampleRate: 44100,
-      bitRate: 128000,
-    },
-    ...(generationConfig ? { generationConfig } : {}),
+    body: JSON.stringify({
+      inputs: [text],
+      target_language_code: 'hi-IN',
+      speaker: speakerName,
+      speech_sample_rate: 22050,
+      enable_preprocessing: false,
+      model: 'bulbul:v3'
+    })
   });
 
-  return readableToBuffer(audioStream);
+  if (!response.ok) {
+    const errText = await response.text();
+    console.error(`[Sarvam API] TTS Error for ${speakerName}:`, errText);
+    throw new Error(`TTS failed: ${response.status}`);
+  }
+
+  const data = await response.json();
+  const base64Audio = data.audios[0];
+
+  if (!base64Audio) {
+    throw new Error('No audio returned from TTS API');
+  }
+
+  return Buffer.from(base64Audio, 'base64');
 }
 
-// ── Combine dialogue into audio ──────────────────────────
+function extractWavData(buffer: Buffer): Buffer {
+  let offset = 12; // Skip RIFF header
+  while (offset < buffer.length) {
+    const chunkId = buffer.toString('ascii', offset, offset + 4);
+    const chunkSize = buffer.readUInt32LE(offset + 4);
+    if (chunkId === 'data') {
+      return buffer.subarray(offset + 8, offset + 8 + chunkSize);
+    }
+    offset += 8 + chunkSize;
+  }
+  return Buffer.alloc(0);
+}
+
+function concatenateWavs(buffers: Buffer[]): Buffer {
+  if (buffers.length === 0) return Buffer.alloc(0);
+
+  // Assume all buffers have the same WAVE format (22050Hz, 1 channel, 16-bit)
+  const header = buffers[0].subarray(0, 44);
+
+  const dataChunks = buffers.map(b => extractWavData(b));
+  const totalDataSize = dataChunks.reduce((acc, curr) => acc + curr.length, 0);
+
+  const outBuffer = Buffer.alloc(44 + totalDataSize);
+  header.copy(outBuffer, 0, 0, 44);
+
+  // Update sizes in header
+  outBuffer.writeUInt32LE(36 + totalDataSize, 4);  // RIFF size
+  outBuffer.writeUInt32LE(totalDataSize, 40);      // data chunk size
+
+  let offset = 44;
+  for (const chunk of dataChunks) {
+    chunk.copy(outBuffer, offset);
+    offset += chunk.length;
+  }
+
+  return outBuffer;
+}
+
 export async function generateAudioOverview(
   documentText: string,
   mode: 'full' | 'standup' = 'full',
@@ -215,38 +224,33 @@ export async function generateAudioOverview(
   const dialogue = await generateDialogueScript(documentText, mode, diff);
   const script = dialogue.map((d) => `${d.speaker}: ${d.text}`).join('\n');
 
-  if (!process.env.CARTESIA_API_KEY) {
-    console.warn('[AudioGenerator] No CARTESIA_API_KEY set — returning script only');
-    return { dialogue, script };
-  }
-
   try {
     const audioBuffers: Buffer[] = [];
-    const silentGap = createSilentMp3(1000); // 1-second pause between turns
+    const silentGap = createSilentWav(800);
 
     for (let i = 0; i < dialogue.length; i++) {
       const turn = dialogue[i];
-      const voiceId = turn.speaker === 'Alex' ? ALEX_VOICE_ID : SAM_VOICE_ID;
-      const genConfig = turn.speaker === 'Alex' ? ALEX_GENERATION_CONFIG : SAM_GENERATION_CONFIG;
-      const buffer = await generateTTS(turn.text, voiceId, genConfig);
+      // tarun is male, suhani is female (bulbul:v3 specific names)
+      const speakerName = turn.speaker === 'Alex' ? 'tarun' : 'suhani';
+
+      const buffer = await generateTTS(turn.text, speakerName);
       audioBuffers.push(buffer);
-      // Add a 1s silent gap after each turn (except the last)
+
       if (i < dialogue.length - 1) {
         audioBuffers.push(silentGap);
       }
     }
 
-    const combined = Buffer.concat(audioBuffers);
-    console.log(`[AudioGenerator] Combined audio: ${(combined.length / 1024).toFixed(1)} KB from ${dialogue.length} turns`);
+    const combined = concatenateWavs(audioBuffers);
+    console.log(`[AudioGenerator] Generated concatenated wav: ${(combined.length / 1024).toFixed(1)} KB`);
 
     return {
       dialogue,
       script,
-      audioUrl: `data:audio/mpeg;base64,${combined.toString('base64')}`,
+      audioUrl: `data:audio/wav;base64,${combined.toString('base64')}`,
     };
   } catch (err) {
-    console.error('[AudioGenerator] Cartesia TTS failed:', err);
-    // Return dialogue + script so client can use browser TTS fallback
+    console.error('[AudioGenerator] Sarvam API pipeline failed:', err);
     return { dialogue, script };
   }
 }

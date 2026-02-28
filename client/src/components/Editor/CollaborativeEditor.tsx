@@ -16,6 +16,7 @@ import { ChartBlockNode } from '../../blocks/ChartBlock/ChartBlockNode';
 import { CodeBlockNode } from '../../blocks/CodeBlock/CodeBlockNode';
 import { KanbanBlockNode } from '../../blocks/KanbanBlock/KanbanBlockNode';
 import { detectIntent } from '../../utils/intentDetector';
+import { SyncCoreScene, type SyncCoreRef } from '../Portal3D';
 
 interface Props {
   ydoc: Y.Doc;
@@ -33,6 +34,20 @@ export const CollaborativeEditor = forwardRef<CollaborativeEditorRef, Props>(
   function CollaborativeEditor({ ydoc, provider, onDocumentTextChange }, ref) {
     const { user } = useUser();
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const syncCoreRef = useRef<SyncCoreRef>(null);
+
+    // Listen for incoming Yjs updates to trigger the 3D pulse
+    useEffect(() => {
+      const handleUpdate = () => {
+        syncCoreRef.current?.triggerSyncPulse();
+      };
+      // We only want to trigger on remote updates or actual changes, but listening to all updates is fine
+      // It makes the portal glow whenever typing happens locally or remotely.
+      ydoc.on('update', handleUpdate);
+      return () => {
+        ydoc.off('update', handleUpdate);
+      };
+    }, [ydoc]);
 
     const editor = useEditor({
       extensions: [
@@ -109,7 +124,15 @@ export const CollaborativeEditor = forwardRef<CollaborativeEditorRef, Props>(
 
     return (
       <EditorToolbarContext.Provider value={editor}>
-        <EditorContent editor={editor} />
+        <div className="relative w-full h-full">
+          {/* 3D Sync Core Background Layer */}
+          <SyncCoreScene ref={syncCoreRef} />
+
+          {/* ProseMirror Editor Layer */}
+          <div className="relative z-10">
+            <EditorContent editor={editor} />
+          </div>
+        </div>
       </EditorToolbarContext.Provider>
     );
   }

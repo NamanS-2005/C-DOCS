@@ -74,13 +74,13 @@ export function ShareModal({ docName, onClose }: ShareModalProps) {
               <Users className="w-5 h-5 text-editor-accent" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-white">Share Document</h2>
+              <h2 className="text-lg font-semibold text-editor-text">Share Document</h2>
               <p className="text-xs text-editor-muted">Invite others to collaborate</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-editor-muted hover:text-white hover:bg-editor-bg rounded-lg transition-colors"
+            className="p-2 text-editor-muted hover:text-editor-text hover:bg-editor-bg rounded-lg transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -118,15 +118,14 @@ export function ShareModal({ docName, onClose }: ShareModalProps) {
                   <input
                     readOnly
                     value={inviteLink}
-                    className="flex-1 bg-editor-bg border border-editor-border rounded-lg px-4 py-3 text-sm text-white font-mono focus:outline-none"
+                    className="flex-1 bg-editor-bg border border-editor-border rounded-lg px-4 py-3 text-sm text-editor-text font-mono focus:outline-none"
                   />
                   <button
                     onClick={copyToClipboard}
-                    className={`shrink-0 flex items-center gap-1.5 px-4 py-3 rounded-lg font-medium text-sm transition-all ${
-                      copied
+                    className={`shrink-0 flex items-center gap-1.5 px-4 py-3 rounded-lg font-medium text-sm transition-all ${copied
                         ? 'bg-green-500/20 text-green-400 border border-green-500/30'
                         : 'bg-editor-accent hover:bg-red-600 text-white'
-                    }`}
+                      }`}
                   >
                     {copied ? (
                       <>

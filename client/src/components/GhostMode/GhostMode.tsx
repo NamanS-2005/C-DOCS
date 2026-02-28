@@ -131,7 +131,7 @@ export function GhostMode({ docName, ydoc }: Props) {
           <div className="flex items-center gap-1">
             <button
               onClick={() => loadSnapshot(0)}
-              className="p-1 text-editor-muted hover:text-white transition-colors"
+              className="p-1 text-editor-muted hover:text-editor-text transition-colors"
               title="Jump to start"
             >
               <SkipBack className="w-4 h-4" />
@@ -145,7 +145,7 @@ export function GhostMode({ docName, ydoc }: Props) {
             </button>
             <button
               onClick={() => loadSnapshot(timeline.length - 1)}
-              className="p-1 text-editor-muted hover:text-white transition-colors"
+              className="p-1 text-editor-muted hover:text-editor-text transition-colors"
               title="Jump to latest"
             >
               <SkipForward className="w-4 h-4" />

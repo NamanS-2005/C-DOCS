@@ -120,27 +120,25 @@ export function AudioSpatial({ provider }: Props) {
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <Volume2 className="w-4 h-4 text-editor-accent" />
-          <span className="text-sm font-semibold text-white">Spatial Audio</span>
+          <span className="text-sm font-semibold text-editor-text">Spatial Audio</span>
         </div>
         <div className="flex items-center gap-1">
           <button
             onClick={toggleMic}
-            className={`p-1.5 rounded-lg transition-all ${
-              isMicOn
+            className={`p-1.5 rounded-lg transition-all ${isMicOn
                 ? 'bg-green-500/20 text-green-400'
-                : 'bg-editor-bg text-editor-muted hover:text-white'
-            }`}
+                : 'bg-editor-bg text-editor-muted hover:text-editor-text'
+              }`}
             title={isMicOn ? 'Mute Mic' : 'Unmute Mic'}
           >
             {isMicOn ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
           </button>
           <button
             onClick={() => setIsMuted(!isMuted)}
-            className={`p-1.5 rounded-lg transition-all ${
-              !isMuted
+            className={`p-1.5 rounded-lg transition-all ${!isMuted
                 ? 'bg-green-500/20 text-green-400'
-                : 'bg-editor-bg text-editor-muted hover:text-white'
-            }`}
+                : 'bg-editor-bg text-editor-muted hover:text-editor-text'
+              }`}
             title={isMuted ? 'Unmute Audio' : 'Mute Audio'}
           >
             {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}

@@ -14,7 +14,7 @@ services:
     networks:
       - cdocs-net
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      test: [ "CMD", "mongosh", "--eval", "db.adminCommand('ping')" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -30,7 +30,7 @@ services:
     networks:
       - cdocs-net
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: [ "CMD", "redis-cli", "ping" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -54,6 +54,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-cdocs-production-secret-change-me-in-real-deploy}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GEMINI_API_KEY: ${GEMINI_API_KEY}
+      SARVAM_API_KEY: ${SARVAM_API_KEY}
       CARTESIA_API_KEY: ${CARTESIA_API_KEY}
       CARTESIA_ALEX_VOICE: ${CARTESIA_ALEX_VOICE:-}
       CARTESIA_SAM_VOICE: ${CARTESIA_SAM_VOICE:-}
@@ -66,7 +67,7 @@ services:
     networks:
       - cdocs-net
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:1234/health || exit 1"]
+      test: [ "CMD-SHELL", "wget -qO- http://localhost:1234/health || exit 1" ]
       interval: 15s
       timeout: 5s
       retries: 3
@@ -97,6 +98,7 @@ services:
 volumes:
   mongo_data:
   redis_data:
+
 
 networks:
   cdocs-net:

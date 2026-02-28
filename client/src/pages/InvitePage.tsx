@@ -78,7 +78,7 @@ export function InvitePage() {
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-editor-accent to-pink-600 flex items-center justify-center shadow-xl shadow-editor-accent/25 mx-auto mb-4">
             <UserPlus className="w-8 h-8 text-white" />
           </div>
-          <h1 className="text-2xl font-bold text-white">Document Invitation</h1>
+          <h1 className="text-2xl font-bold text-editor-text">Document Invitation</h1>
         </div>
 
         <div className="bg-editor-surface border border-editor-border rounded-2xl p-8 shadow-2xl">
@@ -101,7 +101,7 @@ export function InvitePage() {
               <div className="flex items-center gap-3 p-4 bg-editor-bg rounded-lg border border-editor-border">
                 <FileText className="w-8 h-8 text-editor-accent shrink-0" />
                 <div>
-                  <h3 className="font-semibold text-white">{invite.documentTitle}</h3>
+                  <h3 className="font-semibold text-editor-text">{invite.documentTitle}</h3>
                   <p className="text-xs text-editor-muted mt-0.5">
                     Shared by {invite.createdByName}
                   </p>

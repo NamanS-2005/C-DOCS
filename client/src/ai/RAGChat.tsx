@@ -189,14 +189,16 @@ export function RAGChat({ docId, getDocumentText, onCitationClick }: Props) {
     const docText = getDocumentText().slice(0, 8000);
     const systemContent = `You are a helpful voice assistant for a collaborative document editor called C-Docs. You are discussing a document with the user. Answer questions based on the document content. Be concise and conversational.
 
+You must respond in the same language the user speaks in. You natively support English, Hindi, and various other Indic languages. If the user speaks in Hindi or Hinglish, reply naturally in Hindi or Hinglish.
+
 Here is the document content:
 
 ${docText}
 
 Rules:
-- Keep answers brief (2-4 sentences) since this is a voice conversation.
+- Keep answers brief (2-4 sentences).
 - Only answer based on the document content.
-- If asked about something not in the document, say so.`;
+- Support English, Hindi, and Indian regional languages natively depending on what the user speaks.`;
 
     try {
       console.log('[Vapi] Starting call...');
@@ -313,11 +315,10 @@ Rules:
             className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
           >
             <div
-              className={`max-w-[85%] rounded-lg px-3 py-2 ${
-                msg.role === 'user'
-                  ? 'bg-editor-accent text-white'
-                  : 'bg-editor-bg border border-editor-border text-editor-text'
-              }`}
+              className={`max-w-[85%] rounded-lg px-3 py-2 ${msg.role === 'user'
+                ? 'bg-editor-accent text-white'
+                : 'bg-editor-bg border border-editor-border text-editor-text'
+                }`}
             >
               <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
 
@@ -366,13 +367,12 @@ Rules:
           <button
             onClick={handleToggleCall}
             disabled={callStatus === 'connecting'}
-            className={`w-10 h-10 rounded-lg flex items-center justify-center transition-all shrink-0 ${
-              isCallActive
-                ? 'bg-red-500 hover:bg-red-600 text-white animate-pulse'
-                : callStatus === 'connecting'
-                  ? 'bg-editor-bg border border-yellow-500/50 text-yellow-400'
-                  : 'bg-editor-bg border border-editor-border text-editor-muted hover:text-editor-text hover:border-editor-accent/50'
-            }`}
+            className={`w-10 h-10 rounded-lg flex items-center justify-center transition-all shrink-0 ${isCallActive
+              ? 'bg-red-500 hover:bg-red-600 text-white animate-pulse'
+              : callStatus === 'connecting'
+                ? 'bg-editor-bg border border-yellow-500/50 text-yellow-400'
+                : 'bg-editor-bg border border-editor-border text-editor-muted hover:text-editor-text hover:border-editor-accent/50'
+              }`}
             title={isCallActive ? 'End Voice Chat' : callStatus === 'connecting' ? 'Connecting...' : 'Start Voice Chat'}
           >
             {callStatus === 'connecting' ? (

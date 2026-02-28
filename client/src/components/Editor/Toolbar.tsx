@@ -146,13 +146,12 @@ function ToolBtn({
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className={`p-1.5 rounded transition-all ${
-        active
+      className={`p-1.5 rounded transition-all ${active
           ? 'bg-editor-accent/20 text-editor-accent'
           : disabled
-          ? 'text-editor-muted/30 cursor-not-allowed'
-          : 'text-editor-muted hover:text-white hover:bg-editor-bg/50'
-      }`}
+            ? 'text-editor-muted/30 cursor-not-allowed'
+            : 'text-editor-muted hover:text-editor-text hover:bg-editor-bg/50'
+        }`}
     >
       {icon}
     </button>

@@ -103,7 +103,7 @@ export function OfflineReSync({ ydoc, getOfflineDiff, onDismiss }: Props) {
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <WifiOff className="w-5 h-5 text-editor-accent" />
-          <h2 className="text-lg font-bold text-white">Offline Changes Detected</h2>
+          <h2 className="text-lg font-bold text-editor-text">Offline Changes Detected</h2>
         </div>
         <button onClick={onDismiss} className="p-1 hover:bg-editor-bg rounded transition-colors">
           <X className="w-5 h-5 text-editor-muted" />
@@ -121,13 +121,12 @@ export function OfflineReSync({ ydoc, getOfflineDiff, onDismiss }: Props) {
           {diffLines.map((line, idx) => (
             <div
               key={idx}
-              className={`px-2 py-0.5 ${
-                line.type === 'added'
+              className={`px-2 py-0.5 ${line.type === 'added'
                   ? 'diff-added'
                   : line.type === 'removed'
-                  ? 'diff-removed'
-                  : 'text-editor-text/60'
-              }`}
+                    ? 'diff-removed'
+                    : 'text-editor-text/60'
+                }`}
             >
               <span className="inline-block w-5 text-right mr-3 text-editor-muted/50">
                 {line.type === 'added' ? '+' : line.type === 'removed' ? '-' : ' '}

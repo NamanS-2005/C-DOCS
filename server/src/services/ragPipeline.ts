@@ -219,24 +219,43 @@ export async function ragChat(docId: string, question: string): Promise<RAGResul
     .map((c, i) => `[Source ${i + 1}]: ${c.text}`)
     .join('\n\n');
 
-  const modelName = getChatModel();
-  const genAI = getGenAI();
-  const model = genAI.getGenerativeModel({
-    model: modelName,
-    systemInstruction: `You are a helpful assistant that answers questions ONLY based on the provided document context. If the answer is not in the context, say "I couldn't find this information in the document."
+  const systemPrompt = `You are a helpful assistant that answers questions ONLY based on the provided document context. If the answer is not in the context, say "I couldn't find this information in the document."
+
+Crucially, you must respond in the same language the user asks the question in. You natively support English, Hindi, and various other Indic languages. If the user asks in Hindi or Hinglish, reply naturally in Hindi or Hinglish.
 
 When citing information, reference the source numbers like [Source 1], [Source 2], etc.
 
 Document context:
-${context}`,
+${context}`;
+
+  const apiKey = process.env.SARVAM_API_KEY;
+  if (!apiKey) throw new Error('SARVAM_API_KEY is not set');
+
+  const response = await fetch('https://api.sarvam.ai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'api-subscription-key': apiKey,
+    },
+    body: JSON.stringify({
+      model: 'sarvam-m',
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: question }
+      ],
+      temperature: 0.2,
+      max_tokens: 1024
+    })
   });
 
-  const result = await model.generateContent({
-    contents: [{ role: 'user', parts: [{ text: question }] }],
-    generationConfig: { temperature: 0.2, maxOutputTokens: 1024 },
-  });
+  if (!response.ok) {
+    const text = await response.text();
+    console.error('[Sarvam API] chat error:', text);
+    throw new Error('Failed to generate response using Sarvam AI');
+  }
 
-  const answer = result.response.text() || 'Unable to generate response.';
+  const data = await response.json();
+  const answer = data.choices[0].message.content || 'Unable to generate response.';
 
   return {
     answer,

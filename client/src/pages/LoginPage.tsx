@@ -41,7 +41,7 @@ export function LoginPage() {
             <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-editor-accent to-pink-600 flex items-center justify-center shadow-lg shadow-editor-accent/25">
               <FileText className="w-6 h-6 text-white" />
             </div>
-            <span className="text-2xl font-bold text-white tracking-tight">C-Docs</span>
+            <span className="text-2xl font-bold text-editor-text tracking-tight">C-Docs</span>
           </Link>
           <p className="text-editor-muted">Welcome back! Log in to continue.</p>
         </div>
@@ -66,7 +66,7 @@ export function LoginPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
                   required
-                  className="w-full bg-editor-bg border border-editor-border rounded-lg pl-10 pr-4 py-3 text-white placeholder-editor-muted focus:outline-none focus:border-editor-accent transition-colors"
+                  className="w-full bg-editor-bg border border-editor-border rounded-lg pl-10 pr-4 py-3 text-editor-text placeholder-editor-muted focus:outline-none focus:border-editor-accent transition-colors"
                 />
               </div>
             </div>
@@ -81,7 +81,7 @@ export function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   required
-                  className="w-full bg-editor-bg border border-editor-border rounded-lg pl-10 pr-4 py-3 text-white placeholder-editor-muted focus:outline-none focus:border-editor-accent transition-colors"
+                  className="w-full bg-editor-bg border border-editor-border rounded-lg pl-10 pr-4 py-3 text-editor-text placeholder-editor-muted focus:outline-none focus:border-editor-accent transition-colors"
                 />
               </div>
             </div>

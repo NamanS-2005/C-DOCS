@@ -41,15 +41,14 @@ export function NetworkSimPanel() {
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Shield className="w-4 h-4 text-editor-accent" />
-            <span className="text-sm font-semibold text-white">Network Simulation</span>
+            <span className="text-sm font-semibold text-editor-text">Network Simulation</span>
           </div>
           <button
             onClick={toggleEnabled}
-            className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${
-              networkSim.enabled
+            className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${networkSim.enabled
                 ? 'bg-editor-accent text-white'
-                : 'bg-editor-bg border border-editor-border text-editor-muted hover:text-white'
-            }`}
+                : 'bg-editor-bg border border-editor-border text-editor-muted hover:text-editor-text'
+              }`}
           >
             {networkSim.enabled ? 'Active' : 'Disabled'}
           </button>
@@ -66,7 +65,7 @@ export function NetworkSimPanel() {
             <button
               key={key}
               onClick={() => applyPreset(key)}
-              className="flex items-center gap-1 px-3 py-1 bg-editor-bg border border-editor-border rounded-lg text-xs text-editor-muted hover:text-white hover:border-editor-accent transition-all"
+              className="flex items-center gap-1 px-3 py-1 bg-editor-bg border border-editor-border rounded-lg text-xs text-editor-muted hover:text-editor-text hover:border-editor-accent transition-all"
             >
               {icon}
               {label}
